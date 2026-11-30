@@ -1,9 +1,11 @@
 package se.lexicon.g62springailecture.controller;
 
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+import se.lexicon.g62springailecture.dto.TravelParameters;
 import se.lexicon.g62springailecture.service.OpenAIService;
 @Slf4j
 @RestController
@@ -21,6 +23,16 @@ public class OpenAIController {
 
         return openAIService.processSimpleChatQuery(question);
 
+    }
+
+    @PostMapping("/travel-guide")
+    public String generateTravelGuide(@RequestBody @Valid TravelParameters parameters) {
+        return openAIService.generateTravelGuide(parameters);
+    }
+
+    @PostMapping("/travel-guide-new")
+    public String generateTravelGuideNew(@RequestBody @Valid TravelParameters parameters) {
+        return openAIService.generateTravelGuideNew(parameters);
     }
 
 
