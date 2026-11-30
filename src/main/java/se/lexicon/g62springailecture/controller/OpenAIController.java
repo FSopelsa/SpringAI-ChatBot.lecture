@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+import se.lexicon.g62springailecture.dto.TravelGuideResponse;
 import se.lexicon.g62springailecture.dto.TravelParameters;
 import se.lexicon.g62springailecture.service.OpenAIService;
 @Slf4j
@@ -33,6 +34,11 @@ public class OpenAIController {
     @PostMapping("/travel-guide-new")
     public String generateTravelGuideNew(@RequestBody @Valid TravelParameters parameters) {
         return openAIService.generateTravelGuideNew(parameters);
+    }
+
+    @PostMapping("/travel-guide/json")
+    public TravelGuideResponse generateTravelGuideJson(@RequestBody @Valid TravelParameters parameters) {
+        return openAIService.generateTravelGuideJson(parameters);
     }
 
 
