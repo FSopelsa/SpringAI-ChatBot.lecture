@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Travel Guide · Reactive</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+  <style>
+    .neon { border: 1px solid rgba(239, 68, 68, 0.45); box-shadow: 0 0 12px rgba(239, 68, 68, 0.18), inset 0 0 12px rgba(239, 68, 68, 0.05); }
+    .neon-dim { border: 1px solid rgba(239, 68, 68, 0.15); }
+    .neon-focus:focus { outline: none; border-color: rgba(239, 68, 68, 0.9); box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); }
+    .shimmer { background: linear-gradient(90deg, #1c1c1f 0%, #2a2022 50%, #1c1c1f 100%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .reveal { animation: reveal .5s ease-out both; }
+    @keyframes reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  </style>
+</head>
+<body class="bg-neutral-950 text-neutral-200 min-h-screen antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useRef } = React;
+
+    const API_URL = (location.protocol === "file:" ? "http://localhost:8080" : "") + "/api/v1/ai/travel-guide/stream";
+
+    const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const LANGUAGES = ["English","Spanish","French","German","Italian","Persian","Arabic","Chinese","Japanese"];
+    const SECTIONS = ["attractions", "food", "budget", "translation"];
+
+    // fetch() + ReadableStream, because EventSource only supports GET requests.
+    async function streamSse(url, body, onEvent, signal) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error((err && (err.message || err.error)) || `Request failed (${res.status})`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+        let idx;
+        while ((idx = buffer.indexOf("\n\n")) !== -1) {
+          const raw = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          const data = raw.split("\n")
+            .filter((l) => l.startsWith("data:"))
+            .map((l) => l.slice(5).replace(/^ /, ""))
+            .join("\n");
+          if (data) onEvent(JSON.parse(data));
+        }
+      }
+    }
+
+    const inputCls = "bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-neutral-100 neon-focus transition";
+
+    function Field({ label, children }) {
+      return (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs uppercase tracking-widest text-neutral-500">{label}</span>
+          {children}
+        </label>
+      );
+    }
+
+    function SkeletonLines({ count = 4 }) {
+      return (
+        <div className="space-y-3">
+          {Array.from({ length: count }).map((_, i) => (
+            <div key={i} className="shimmer h-3.5 rounded" style={{ width: `${92 - (i % 3) * 14}%` }} />
+          ))}
+        </div>
+      );
+    }
+
+    function Card({ title, state, children, lines }) {
+      const ready = state && state.status === "ready";
+      const failed = state && state.status === "error";
+      return (
+        <section className={`rounded-2xl bg-neutral-900/60 p-6 transition-all duration-500 ${ready ? "neon" : "neon-dim"}`}>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className={`text-sm uppercase tracking-widest ${ready ? "text-red-400" : "text-neutral-600"}`}>◆ {title}</h3>
+            {ready && <span className="text-[10px] font-mono text-red-400/60">{state.ms} ms</span>}
+            {!state && <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />}
+          </div>
+          {failed ? <p className="text-red-400 text-sm">{state.error}</p>
+            : ready ? <div className="reveal">{children}</div>
+            : <SkeletonLines count={lines} />}
+        </section>
+      );
+    }
+
+    function List({ items }) {
+      return (
+        <ul className="space-y-2">
+          {(items || []).map((item, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="text-red-500/70 font-mono text-sm pt-0.5">{String(i + 1).padStart(2, "0")}</span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    const Text = ({ text }) => <p className="leading-relaxed whitespace-pre-line text-neutral-300">{text}</p>;
+
+    function App() {
+      const [form, setForm] = useState({ city: "Stockholm", month: "June", language: "English", budget: "1500" });
+      const [sections, setSections] = useState(null); // null = not started; {} = streaming
+      const [streaming, setStreaming] = useState(false);
+      const [error, setError] = useState(null);
+      const abortRef = useRef(null);
+
+      const update = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+      async function submit(e) {
+        e.preventDefault();
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const started = performance.now();
+
+        setSections({}); setError(null); setStreaming(true);
+        try {
+          await streamSse(API_URL, form, (evt) => {
+            setSections((prev) => ({
+              ...prev,
+              [evt.section]: evt.error
+                ? { status: "error", error: evt.error }
+                : { status: "ready", data: evt.data, ms: Math.round(performance.now() - started) },
+            }));
+          }, controller.signal);
+        } catch (err) {
+          if (err.name !== "AbortError") setError(err.message);
+        } finally {
+          setStreaming(false);
+        }
+      }
+
+      const s = sections || {};
+      const readyCount = SECTIONS.filter((k) => s[k]).length;
+      const overview = s.overview && s.overview.data;
+
+      return (
+        <main className="max-w-4xl mx-auto px-4 py-12">
+          <header className="mb-10 text-center">
+            <h1 className="text-4xl font-semibold tracking-tight text-white">
+              AI <span className="text-red-500 drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]">Travel</span> Guide
+            </h1>
+            <p className="text-neutral-500 mt-2 text-sm">Reactive · Flux + Server-Sent Events</p>
+            <a href="index.html" className="inline-block mt-3 text-xs text-neutral-500 hover:text-red-400 transition">← classic (blocking) version</a>
+          </header>
+
+          <form onSubmit={submit} className="neon rounded-2xl bg-neutral-900/40 p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <Field label="City">
+              <input className={inputCls} value={form.city} onChange={update("city")} required />
+            </Field>
+            <Field label="Month">
+              <select className={inputCls} value={form.month} onChange={update("month")}>
+                {MONTHS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label="Language">
+              <select className={inputCls} value={form.language} onChange={update("language")}>
+                {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
+              </select>
+            </Field>
+            <Field label="Budget">
+              <input className={inputCls} value={form.budget} onChange={update("budget")} inputMode="decimal" pattern="^\d+(\.\d{1,2})?$" required />
+            </Field>
+            <button
+              type="submit"
+              disabled={streaming}
+              className="sm:col-span-2 lg:col-span-4 mt-2 rounded-lg border border-red-500/60 bg-red-500/10 py-2.5 font-medium text-red-300 hover:bg-red-500/20 hover:shadow-[0_0_18px_rgba(239,68,68,0.4)] transition disabled:opacity-50"
+            >
+              {streaming ? `Streaming… ${readyCount}/${SECTIONS.length} sections ready` : "Generate guide"}
+            </button>
+          </form>
+
+          {error && (
+            <div className="mt-6 rounded-xl border border-red-600/60 bg-red-950/40 p-4 text-red-300 text-sm">{error}</div>
+          )}
+
+          {sections && (
+            <div className="mt-10 space-y-6">
+              <div className="h-1 rounded-full bg-neutral-900 overflow-hidden">
+                <div className="h-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.7)] transition-all duration-500"
+                     style={{ width: `${(readyCount / SECTIONS.length) * 100}%` }} />
+              </div>
+
+              <div className="text-center min-h-[4.5rem] flex flex-col items-center justify-center">
+                {overview ? (
+                  <div className="reveal">
+                    <h2 className="text-3xl font-semibold text-white">{overview.destination}</h2>
+                    <p className="text-red-400/80 uppercase tracking-[0.3em] text-xs mt-2">{overview.month}</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="shimmer h-8 w-48 rounded" />
+                    <div className="shimmer h-3 w-20 rounded mt-3" />
+                  </>
+                )}
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <Card title="Top attractions" state={s.attractions} lines={6}>
+                  <List items={s.attractions?.data?.topAttractions} />
+                </Card>
+                <Card title="Local food" state={s.food} lines={6}>
+                  <List items={s.food?.data?.localFood} />
+                </Card>
+              </div>
+              <Card title="Budget" state={s.budget} lines={3}>
+                <Text text={s.budget?.data?.budgetSummary} />
+              </Card>
+              <Card title="Language notes" state={s.translation} lines={3}>
+                <Text text={s.translation?.data?.translationNote} />
+              </Card>
+
+              {!streaming && readyCount === SECTIONS.length && (
+                <details className="text-xs text-neutral-500 reveal">
+                  <summary className="cursor-pointer hover:text-neutral-300">Raw events</summary>
+                  <pre className="mt-2 neon rounded-xl bg-black/60 p-4 overflow-x-auto">{JSON.stringify(sections, null, 2)}</pre>
+                </details>
+              )}
+            </div>
+          )}
+        </main>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

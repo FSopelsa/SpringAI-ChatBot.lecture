@@ -2,6 +2,11 @@ spring:
   application:
     name: g62-spring-ai-lecture
 
+  # Streaming (Flux/SSE) responses run as async requests; give the parallel AI calls time to finish.
+  mvc:
+    async:
+      request-timeout: 120s
+
   ai:
     retry:
       max-attempts: 1
