@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Travel Guide</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+  <style>
+    .neon { border: 1px solid rgba(239, 68, 68, 0.45); box-shadow: 0 0 12px rgba(239, 68, 68, 0.18), inset 0 0 12px rgba(239, 68, 68, 0.05); }
+    .neon-focus:focus { outline: none; border-color: rgba(239, 68, 68, 0.9); box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); }
+  </style>
+</head>
+<body class="bg-neutral-950 text-neutral-200 min-h-screen antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    // Same origin when served by Spring Boot; falls back to localhost:8080 when opened as a file.
+    const API_URL = (location.protocol === "file:" ? "http://localhost:8080" : "") + "/api/v1/ai/travel-guide/json";
+
+    const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const LANGUAGES = ["English","Spanish","French","German","Italian","Persian","Arabic","Chinese","Japanese"];
+
+    function Field({ label, children }) {
+      return (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs uppercase tracking-widest text-neutral-500">{label}</span>
+          {children}
+        </label>
+      );
+    }
+
+    const inputCls = "bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-neutral-100 neon-focus transition";
+
+    function ListCard({ title, icon, items }) {
+      return (
+        <section className="neon rounded-2xl bg-neutral-900/60 p-6">
+          <h3 className="text-sm uppercase tracking-widest text-red-400 mb-4">{icon} {title}</h3>
+          <ul className="space-y-2">
+            {(items || []).map((item, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="text-red-500/70 font-mono text-sm pt-0.5">{String(i + 1).padStart(2, "0")}</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    }
+
+    function TextCard({ title, icon, text }) {
+      return (
+        <section className="neon rounded-2xl bg-neutral-900/60 p-6">
+          <h3 className="text-sm uppercase tracking-widest text-red-400 mb-3">{icon} {title}</h3>
+          <p className="leading-relaxed whitespace-pre-line text-neutral-300">{text}</p>
+        </section>
+      );
+    }
+
+    function App() {
+      const [form, setForm] = useState({ city: "Stockholm", month: "June", language: "English", budget: "1500" });
+      const [guide, setGuide] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState(null);
+
+      const update = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+      async function submit(e) {
+        e.preventDefault();
+        setLoading(true); setError(null); setGuide(null);
+        try {
+          const res = await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(form),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error((data && (data.message || data.error)) || `Request failed (${res.status})`);
+          setGuide(data);
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      return (
+        <main className="max-w-4xl mx-auto px-4 py-12">
+          <header className="mb-10 text-center">
+            <h1 className="text-4xl font-semibold tracking-tight text-white">
+              AI <span className="text-red-500 drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]">Travel</span> Guide
+            </h1>
+            <p className="text-neutral-500 mt-2 text-sm">Powered by Spring AI</p>
+          </header>
+
+          <form onSubmit={submit} className="neon rounded-2xl bg-neutral-900/40 p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <Field label="City">
+              <input className={inputCls} value={form.city} onChange={update("city")} required />
+            </Field>
+            <Field label="Month">
+              <select className={inputCls} value={form.month} onChange={update("month")}>
+                {MONTHS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label="Language">
+              <select className={inputCls} value={form.language} onChange={update("language")}>
+                {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
+              </select>
+            </Field>
+            <Field label="Budget">
+              <input className={inputCls} value={form.budget} onChange={update("budget")} inputMode="decimal" pattern="^\d+(\.\d{1,2})?$" required />
+            </Field>
+            <button
+              type="submit"
+              disabled={loading}
+              className="sm:col-span-2 lg:col-span-4 mt-2 rounded-lg border border-red-500/60 bg-red-500/10 py-2.5 font-medium text-red-300 hover:bg-red-500/20 hover:shadow-[0_0_18px_rgba(239,68,68,0.4)] transition disabled:opacity-50"
+            >
+              {loading ? "Generating guide…" : "Generate guide"}
+            </button>
+          </form>
+
+          {error && (
+            <div className="mt-6 rounded-xl border border-red-600/60 bg-red-950/40 p-4 text-red-300 text-sm">{error}</div>
+          )}
+
+          {loading && (
+            <div className="mt-12 flex justify-center">
+              <div className="h-10 w-10 rounded-full border-2 border-red-500/20 border-t-red-500 animate-spin shadow-[0_0_12px_rgba(239,68,68,0.4)]" />
+            </div>
+          )}
+
+          {guide && (
+            <div className="mt-10 space-y-6">
+              <div className="text-center">
+                <h2 className="text-3xl font-semibold text-white">{guide.destination}</h2>
+                <p className="text-red-400/80 uppercase tracking-[0.3em] text-xs mt-2">{guide.month}</p>
+              </div>
+              <div className="grid md:grid-cols-2 gap-6">
+                <ListCard title="Top attractions" icon="◆" items={guide.topAttractions} />
+                <ListCard title="Local food" icon="◆" items={guide.localFood} />
+              </div>
+              <TextCard title="Budget" icon="◆" text={guide.budgetSummary} />
+              <TextCard title="Language notes" icon="◆" text={guide.translationNote} />
+              <details className="text-xs text-neutral-500">
+                <summary className="cursor-pointer hover:text-neutral-300">Raw JSON</summary>
+                <pre className="mt-2 neon rounded-xl bg-black/60 p-4 overflow-x-auto">{JSON.stringify(guide, null, 2)}</pre>
+              </details>
+            </div>
+          )}
+        </main>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

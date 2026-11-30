@@ -236,9 +236,6 @@ public class OpenAIService {
                             params.budget()
                     ))
                     .options(ChatOptions.builder()
-                            .model("gpt-4o")
-                            .temperature(0.4)
-                            .maxTokens(1500)
                     )
                     .call()
                     .chatResponse();
