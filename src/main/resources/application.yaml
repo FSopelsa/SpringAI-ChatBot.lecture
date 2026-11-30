@@ -3,5 +3,12 @@ spring:
     name: g62-spring-ai-lecture
 
   ai:
+    retry:
+      max-attempts: 1
     openai:
       api-key: ${OPENAI_API_KEY}
+
+#     Setup General Configuration for AI Model can be done here.
+#      chat:
+#        model: gpt-4o
+#        max-tokens: 1000
