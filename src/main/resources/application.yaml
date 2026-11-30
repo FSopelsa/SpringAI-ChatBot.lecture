@@ -1,3 +1,7 @@
 spring:
   application:
     name: g62-spring-ai-lecture
+
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
