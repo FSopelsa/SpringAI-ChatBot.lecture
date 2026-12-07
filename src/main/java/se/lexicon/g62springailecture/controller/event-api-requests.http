@@ -1,0 +1,42 @@
+@id = b425b2c7-881b-4ae6-9b96-671213a92b6a
+@participant1-email = participant@example.com
+@participant2-email = participant2@example.com
+
+### Add a New Event
+POST http://localhost:8080/api/v1/events
+Content-Type: application/json
+
+{
+  "name": "Sample Event",
+  "description": "This is a sample event description",
+  "dateTime": "2026-12-25T10:00:00",
+  "location": "Conference Room A"
+}
+
+### Get All Events
+GET http://localhost:8080/api/v1/events
+
+### Get Event by ID
+GET http://localhost:8080/api/v1/events/{{id}}
+
+### Update Event by ID
+PUT http://localhost:8080/api/v1/events/{{id}}
+Content-Type: application/json
+
+{
+  "name": "Updated Event Name",
+  "description": "Updated description",
+  "dateTime": "2026-12-31T18:00:00",
+  "location": "Conference Room B"
+}
+
+### Delete Event by ID
+DELETE http://localhost:8080/api/v1/events/{{id}}
+
+### Add Participant to Event
+POST http://localhost:8080/api/v1/events/{{id}}/participants?email={{participant2-email}}
+
+
+### Delete Participant from Event
+DELETE http://localhost:8080/api/v1/events/{{id}}/participants?email={{participant1-email}}
+
