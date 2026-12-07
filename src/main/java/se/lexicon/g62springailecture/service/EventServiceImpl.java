@@ -62,6 +62,8 @@ public class EventServiceImpl implements EventService {
 
 
     @Override
+    @Tool(description = "Get all Future Events")
+    @Description("Returns a collection of all events that are scheduled for a future date and time")
     public Collection<Event> getAllEvents() {
         LocalDateTime now = LocalDateTime.now();
         List<Event> events = eventMap.values().stream()
@@ -73,12 +75,16 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
+    @Tool(description = "Get an event by its ID")
+    @Description("Retrieves the details of a specific event using its unique identifier.")
     public Event getEventById(String id) {
         return Optional.ofNullable(eventMap.get(id))
                 .orElseThrow(() -> new DataNotFoundException("Event not found with ID: " + id));
     }
 
     @Override
+    @Tool(description = "Add a participant (book/register) to an event by event ID and participant email")
+    @Description("Registers/books a participant for an event by adding their email to the event's participant list.")
     public void addParticipant(String eventId, String participantEmail) {
         validateEmail(participantEmail);
         Event event = getEventById(eventId);
@@ -97,6 +103,8 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
+    @Tool(description = "Remove a participant from an event by event ID and participant email")
+    @Description("Unregisters a participant from an event by removing their email from the event's participant list.")
     public void removeParticipant(String eventId, String participantEmail) {
         validateEmail(participantEmail);
         Event event = getEventById(eventId);
@@ -107,6 +115,8 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
+    //@Tool(description = "Create a new event")
+    //@Description("Adds a new event to the system. If no ID is provided, a unique one will be generated.")
     public Event addEvent(Event event) {
         String id = (event.id() == null || event.id().isEmpty()) ? UUID.randomUUID().toString() : event.id();
         if (eventMap.containsKey(id)) {
@@ -119,6 +129,8 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
+    //@Tool(description = "Update an existing event")
+    //@Description("Modifies the details of an existing event identified by its ID.")
     public Event updateEvent(String id, Event event) {
         if (!eventMap.containsKey(id)) {
             throw new DataNotFoundException("Event not found with ID: " + id);
@@ -130,6 +142,8 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
+    //@Tool(description = "Delete an event by its ID")
+    //@Description("Permanently removes an event from the system using its unique identifier.")
     public void deleteEvent(String id) {
         if (eventMap.remove(id) == null) {
             throw new DataNotFoundException("Event not found with ID: " + id);

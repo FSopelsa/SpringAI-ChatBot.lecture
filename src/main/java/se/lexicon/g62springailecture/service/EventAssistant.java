@@ -2,12 +2,17 @@ package se.lexicon.g62springailecture.service;
 
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.SafeGuardAdvisor;
+import org.springframework.ai.session.EventFilter;
+import org.springframework.ai.session.MessageFilter;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
+import org.springframework.core.Ordered;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 @Service
 public class EventAssistant {
@@ -15,16 +20,44 @@ public class EventAssistant {
 
     private final ChatClient chatClient;
 
+    private static final List<String> SENSITIVE_WORDS = List.of(
+            "password",
+            "credit card",
+            "ssn",
+            "social security number",
+            "api key",
+            "secret key"
+    );
+
+    MessageFilter noSensitiveWords = SENSITIVE_WORDS.stream()
+            .map(word -> MessageFilter.containsText(word).negate())
+            .reduce(MessageFilter.skipEmptyMessages(), MessageFilter::and);
+
     //Constructor
     public EventAssistant(ChatClient.Builder chatClient,
-                          SessionService sessionService) {
+                          SessionService sessionService,
+                          EventService eventService) {
 
         this.chatClient = chatClient
 
 
                 .defaultAdvisors(
-                        SessionMemoryAdvisor.builder(sessionService).build()
+                        SessionMemoryAdvisor.builder(sessionService)
+                                .eventFilter(EventFilter.lastN(10))
+                                .messageFilter(noSensitiveWords)
+                                .build(),
+
+                        SafeGuardAdvisor.builder()
+                                .sensitiveWords(SENSITIVE_WORDS)
+                                .failureResponse("""
+                                        I can't help with requests that include sensitive credentials or highly sensitive personal data.
+                                        Please remove that information and try again.
+                                        """)
+                                .order(Ordered.HIGHEST_PRECEDENCE)
+                                .build()
                 )
+
+                .defaultTools(eventService)
 
                 .defaultSystem("""
                         Role: You are a professional Event Management Assistant (EMA).
