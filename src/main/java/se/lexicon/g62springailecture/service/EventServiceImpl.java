@@ -60,14 +60,8 @@ public class EventServiceImpl implements EventService {
         }
     }
 
-    // @Tool exposes this method as a tool that Spring AI can offer to the model.
-    // The description attribute is the tool's short explanation used by the model
-    // to understand the method's purpose and decide when to call it.
+
     @Override
-    @Tool(description = "Get all future events")
-    // @Description provides extra human-readable metadata about this method/bean.
-    // In Spring AI tool methods, it is usually secondary to @Tool(description = "...")
-    @Description("Returns a collection of all events that are scheduled for a future date and time.")
     public Collection<Event> getAllEvents() {
         LocalDateTime now = LocalDateTime.now();
         List<Event> events = eventMap.values().stream()
@@ -79,8 +73,6 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
-    //@Tool(description = "Get an event by its ID")
-    //@Description("Retrieves the details of a specific event using its unique identifier.")
     public Event getEventById(String id) {
         return Optional.ofNullable(eventMap.get(id))
                 .orElseThrow(() -> new DataNotFoundException("Event not found with ID: " + id));

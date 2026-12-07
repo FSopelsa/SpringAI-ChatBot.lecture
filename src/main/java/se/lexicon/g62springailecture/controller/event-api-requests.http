@@ -1,4 +1,4 @@
-@id = b425b2c7-881b-4ae6-9b96-671213a92b6a
+@id = e88c42ea-e510-4ca9-8c11-99231c7258b2
 @participant1-email = participant@example.com
 @participant2-email = participant2@example.com
 
@@ -34,7 +34,7 @@ Content-Type: application/json
 DELETE http://localhost:8080/api/v1/events/{{id}}
 
 ### Add Participant to Event
-POST http://localhost:8080/api/v1/events/{{id}}/participants?email={{participant2-email}}
+POST http://localhost:8080/api/v1/events/{{id}}/participants?email={{participant1-email}}
 
 
 ### Delete Participant from Event
