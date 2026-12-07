@@ -2,6 +2,8 @@ package se.lexicon.g62springailecture.service;
 
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -13,8 +15,17 @@ public class EventAssistant {
 
     private final ChatClient chatClient;
 
-    public EventAssistant(ChatClient.Builder chatClient) {
+    //Constructor
+    public EventAssistant(ChatClient.Builder chatClient,
+                          SessionService sessionService) {
+
         this.chatClient = chatClient
+
+
+                .defaultAdvisors(
+                        SessionMemoryAdvisor.builder(sessionService).build()
+                )
+
                 .defaultSystem("""
                         Role: You are a professional Event Management Assistant (EMA).
                         
@@ -66,6 +77,7 @@ public class EventAssistant {
         }
         return this.chatClient.prompt()
                 .user(message)
+                .advisors( a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, chatId))
                 .call()
                 .content();
     }

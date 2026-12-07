@@ -13,7 +13,19 @@ spring:
     openai:
       api-key: ${OPENAI_API_KEY}
 
-#     Setup General Configuration for AI Model can be done here.
-#      chat:
-#        model: gpt-4o
-#        max-tokens: 1000
+    # (AI_SESSION, AI_SESSION_EVENT, AI_SESSION_INDEX) and its own init property.
+    session:
+      repository:
+        jdbc:
+          initialize-schema: always
+
+          #     Setup General Configuration for AI Model can be done here.
+          #      chat:
+          #        model: gpt-4o
+          #        max-tokens: 1000
+
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/ASSISTANT_CHAT?createDatabaseIfNotExist=true&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Berlin
+    username: root
+    password: root
