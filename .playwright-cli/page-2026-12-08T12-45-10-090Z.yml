@@ -1,0 +1,41 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - heading "AI Travel Guide" [level=1] [ref=e5]
+    - paragraph [ref=e6]: Powered by Spring AI
+    - link "reactive (streaming) version →" [ref=e7] [cursor=pointer]:
+      - /url: stream.html
+  - generic [ref=e8]:
+    - generic [ref=e9]:
+      - generic [ref=e10]: City
+      - textbox "City" [ref=e11]: Stockholm
+    - generic [ref=e12]:
+      - generic [ref=e13]: Month
+      - combobox "Month" [ref=e14]:
+        - option "January"
+        - option "February"
+        - option "March"
+        - option "April"
+        - option "May"
+        - option "June" [selected]
+        - option "July"
+        - option "August"
+        - option "September"
+        - option "October"
+        - option "November"
+        - option "December"
+    - generic [ref=e15]:
+      - generic [ref=e16]: Language
+      - combobox "Language" [ref=e17]:
+        - option "English" [selected]
+        - option "Spanish"
+        - option "French"
+        - option "German"
+        - option "Italian"
+        - option "Persian"
+        - option "Arabic"
+        - option "Chinese"
+        - option "Japanese"
+    - generic [ref=e18]:
+      - generic [ref=e19]: Budget
+      - textbox "Budget" [ref=e20]: "1500"
+    - button "Generate guide" [ref=e21] [cursor=pointer]
